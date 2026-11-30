@@ -33,16 +33,16 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: engine/package-lock.json
 
       - name: 选择 Xcode
         run: |
-          set -euo pipefail
-          # 优先用镜像里最新的 Xcode；找不到就留在默认版本
-          latest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          # 自动选最新的 Xcode，不写死版本号
+          latest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+          xcode-select -p
           xcodebuild -version
 
       - name: 缓存 nodejs-mobile
@@ -121,7 +121,11 @@ jobs:
           security set-keychain-settings -lut 21600 "$keychain_path"
           security unlock-keychain -p "$keychain_password" "$keychain_path"
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path"
+          # 先用 Secret 里的密码导入；失败则退回空密码（很多 p12 导出时未设密码）
+          if ! security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path" 2>/dev/null; then
+            echo "::warning::Secret 里的密码不对，改用空密码重试"
+            security import "$RUNNER_TEMP/cert.p12" -P "" -A -t cert -f pkcs12 -k "$keychain_path"
+          fi
           security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain_path"
           security list-keychain -d user -s "$keychain_path"
           security find-identity -v -p codesigning "$keychain_path"
@@ -175,10 +179,10 @@ jobs:
           if ! grep -q "com.apple.developer.applesignin" "$RUNNER_TEMP/prov.plist"; then
             sed -i '' -E '/com\.apple\.developer\.applesignin:/d' project.yml
           fi
-          if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.healthkit' "$RUNNER_TEMP/prov.plist" >/dev/null 2>&1; then
+          if ! grep -q "com.apple.developer.healthkit<" "$RUNNER_TEMP/prov.plist"; then
             sed -i '' -E '/com\.apple\.developer\.healthkit:/d' project.yml
           fi
-          if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.homekit' "$RUNNER_TEMP/prov.plist" >/dev/null 2>&1; then
+          if ! grep -q "com.apple.developer.homekit<" "$RUNNER_TEMP/prov.plist"; then
             sed -i '' -E '/com\.apple\.developer\.homekit:/d' project.yml
           fi
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE" project.yml
@@ -201,7 +205,8 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
-            archive -archivePath build/DshIOS.xcarchive
+            archive -archivePath build/DshIOS.xcarchive \
+            -quiet
 
       - name: 导出 ipa
         working-directory: app
@@ -216,7 +221,7 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>method</key><string>app-store-connect</string>
+            <key>method</key><string>release-testing</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>manual</string>
             <key>compileBitcode</key><false/>
