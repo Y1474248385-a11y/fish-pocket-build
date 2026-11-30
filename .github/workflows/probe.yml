@@ -1,0 +1,12 @@
+name: runner smoke
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - name: hello
+        run: |
+          uname -a
+          xcodebuild -version
