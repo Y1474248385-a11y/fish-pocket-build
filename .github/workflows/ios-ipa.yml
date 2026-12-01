@@ -15,6 +15,7 @@ name: iOS 签名 ipa
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
