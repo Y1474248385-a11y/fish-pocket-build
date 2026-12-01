@@ -251,35 +251,20 @@ jobs:
           PROFILE_UUID: ${{ steps.prov.outputs.profile_uuid }}
         run: |
           set -euo pipefail
-          cat > build/ExportOptions.plist <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>release-ad-hoc</string>
-            <key>teamID</key><string>${TEAM_ID}</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>compileBitcode</key><false/>
-            <key>destination</key><string>export</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>${BUNDLE_ID}</key><string>${PROFILE_UUID}</string>
-            </dict>
-            <key>signingCertificate</key><string>Apple Distribution</string>
-          </dict>
-          </plist>
-          echo "--- archive contents:"; ls -la build/DshIOS.xcarchive
+          echo "--- archive contents:"; ls -la build/DshIOS.xcarchive || true
+          echo "--- archive app:"; ls -la build/DshIOS.xcarchive/Products/Applications/ || true
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0">' '<dict>' '  <key>method</key><string>release-ad-hoc</string>' '  <key>teamID</key><string>'"$TEAM_ID"'</string>' '  <key>signingStyle</key><string>manual</string>' '  <key>compileBitcode</key><false/>' '  <key>destination</key><string>export</string>' '  <key>provisioningProfiles</key>' '  <dict>' '    <key>'"$BUNDLE_ID"'</key><string>'"$PROFILE_UUID"'</string>' '  </dict>' '  <key>signingCertificate</key><string>Apple Distribution</string>' '</dict>' '</plist>' > build/ExportOptions.plist
+          echo "--- ExportOptions:"; cat build/ExportOptions.plist
           set +e
-          xcodebuild -exportArchive -archivePath build/DshIOS.xcarchive \
-            -exportPath build/export -exportOptionsPlist build/ExportOptions.plist -verbose 2>&1 | tee build/export.log
-          rc=${PIPESTATUS[0]}
+          xcodebuild -exportArchive -archivePath build/DshIOS.xcarchive -exportPath build/export -exportOptionsPlist build/ExportOptions.plist -verbose > build/export.log 2>&1
+          rc=$?
           set -e
           echo "--- xcodebuild -exportArchive exit code: $rc"
           echo "--- export dir:"; ls -la build/export || true
-          echo "--- archive has signed app?"; ls -la build/DshIOS.xcarchive/Products/Applications/ || true
-          echo "--- export.log tail:"; tail -40 build/export.log || true
+          echo "--- export.log (errors + tail):"; grep -n -i -E 'error|fail|No profiles|requires|provisioning|Signing identity|exportArchive|EXPORT' build/export.log | head -60 || true
+          echo "--- export.log tail:"; tail -30 build/export.log || true
           echo "--- xcodebuild logs:"; ls -t ~/Library/Logs/xcodebuild/ 2>/dev/null | head -3 || true
-          exit $rc
+          exit "$rc"
 
       - name: 上传 ipa
         uses: actions/upload-artifact@v4
