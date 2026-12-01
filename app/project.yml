@@ -55,6 +55,10 @@ targets:
       - path: DshIOS/MiniApps/MiniAppExamples
         type: folder
         buildPhase: resources
+      # Desktop pets (DshIOS/Pet): each a folder with pack.json and its frame sheets, dsh-Go's format.
+      - path: DshIOS/Pet/Packs
+        type: folder
+        buildPhase: resources
       - path: Shared
       # What the phone sends the watch and what the watch sends back.
       - path: WatchShared
