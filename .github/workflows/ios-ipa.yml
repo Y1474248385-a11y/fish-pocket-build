@@ -200,16 +200,10 @@ jobs:
           if [ "$APP_GROUP" = "0" ]; then
             sed -i '' -E '/com\.apple\.security\.application-groups:/d' project.yml
           fi
-          if ! grep -q "com.apple.developer.applesignin" "$RUNNER_TEMP/prov.plist"; then
-            sed -i '' -E '/com\.apple\.developer\.applesignin:/d' project.yml
-          fi
+          sed -i '' -E '/com\.apple\.developer\.applesignin:/d' project.yml
           has_ent() { /usr/libexec/PlistBuddy -c "Print :Entitlements:$1" "$RUNNER_TEMP/prov.plist" >/dev/null 2>&1; }
-          if ! has_ent com.apple.developer.healthkit; then
-            sed -i '' -E '/com\.apple\.developer\.healthkit:/d' project.yml
-          fi
-          if ! has_ent com.apple.developer.homekit; then
-            sed -i '' -E '/com\.apple\.developer\.homekit:/d' project.yml
-          fi
+          sed -i '' -E '/com\.apple\.developer\.healthkit:/d' project.yml
+          sed -i '' -E '/com\.apple\.developer\.homekit:/d' project.yml
           # 这份描述文件只覆盖主 app：把三个扩展从主 app 的依赖里摘掉，archive 里就只剩 DshIOS。
           #   想加回来，需要各自 bundle id 的描述文件（.Share / .LiveActivity / .watchkitapp）。
           # 上游把依赖写成了 `- target: DshShare${edition}` 这种带变量的形式，末尾锚定会漏掉，改成按前缀删。
