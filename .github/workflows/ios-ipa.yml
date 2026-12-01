@@ -189,6 +189,25 @@ jobs:
           # 这份描述文件只覆盖主 app：把三个扩展从主 app 的依赖里摘掉，archive 里就只剩 DshIOS。
           #   想加回来，需要各自 bundle id 的描述文件（.Share / .LiveActivity / .watchkitapp）。
           sed -i '' -E '/- target: Dsh(LiveActivity|Share|Watch)$/d' project.yml
+          # project.yml 的 entitlements.properties 只是 xcodegen 的生成源，且已在上一步生成过工程；
+          # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
+          ENT="DshIOS/DshIOS.entitlements"
+          for key in com.apple.developer.healthkit com.apple.developer.homekit; do
+            if ! has_ent "$key"; then
+              /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" 2>/dev/null || true
+              echo "entitlements: dropped $key"
+            fi
+          done
+          if ! has_ent com.apple.developer.applesignin; then
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
+            echo "entitlements: dropped applesignin"
+          fi
+          if [ "$APP_GROUP" = "0" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$ENT" 2>/dev/null || true
+            echo "entitlements: dropped application-groups"
+          fi
+          echo "--- final entitlements ---"
+          cat "$ENT"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE" project.yml
 
       - name: 编译并归档（真机）
