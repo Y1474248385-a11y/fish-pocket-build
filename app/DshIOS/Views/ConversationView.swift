@@ -874,7 +874,7 @@ private struct UserBubbleStyle: ViewModifier {
             // 「极夜终端」: a bevelled bubble with one hairline outline, not a rounded one.
             .background { Bevel(cut: 8).fill(tint?.fill ?? Palette.bubble) }
             .overlay {
-                Bevel(cut: 8).strokeBorder(tint == nil ? Palette.stroke : .clear, lineWidth: Noir.hairline)
+                Bevel(cut: 8).stroke(tint == nil ? Palette.stroke : .clear, style: StrokeStyle(lineWidth: Noir.hairline))
             }
     }
 }
