@@ -41,7 +41,7 @@ struct PetSettingsPage: View {
                             if pet == p.id {
                                 Image(systemName: "checkmark")
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(Palette.accent)
+                                    .foregroundStyle(.tint)
                             }
                         }
                         .contentShape(Rectangle())
