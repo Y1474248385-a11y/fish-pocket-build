@@ -53,10 +53,9 @@ private struct PetCanvas: View {
             let px = Double(image.scale)
             let srcPts = CGRect(x: src.minX / px, y: src.minY / px, width: src.width / px, height: src.height / px)
             let dst = CGRect(x: box.x * sc, y: box.y * sc, width: box.w * sc, height: box.h * sc)
-            ctx.drawLayer { layer in
-                layer.interpolationQuality = pixelArt ? .none : .medium
-                layer.draw(Image(image), in: dst, from: srcPts)
-            }
+            var img = Image(image)
+            img = img.interpolation(pixelArt ? .none : .medium)
+            ctx.draw(img, in: dst, from: srcPts)
         }
     }
 }
