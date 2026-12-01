@@ -154,6 +154,8 @@ jobs:
           else
             echo "app_group=0" >> "$GITHUB_OUTPUT"
           fi
+          echo "profile_uuid=$uuid" >> "$GITHUB_OUTPUT"
+          ls -la ~/Library/MobileDevice/Provisioning\ Profiles/ || true
           echo "profile: $name ($uuid) bundle=$bundle_id app_group=$(echo "$groups" | tr -d '\n')"
 
       - name: 按描述文件改 project.yml
@@ -192,10 +194,10 @@ jobs:
           # project.yml 的 entitlements.properties 只是 xcodegen 的生成源，且已在上一步生成过工程；
           # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
           ENT="DshIOS/DshIOS.entitlements"
-          # HealthKit / HomeKit 在描述文件里虽然存在，但 Xcode 的 profile 匹配对这两项判定不稳，
-          # 删掉最稳（健康与智能家居是附加能力，不影响主 app 运行）。
-          for key in com.apple.developer.healthkit com.apple.developer.healthkit.access com.apple.developer.homekit; do
-            /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: dropped $key"
+          for key in com.apple.developer.healthkit com.apple.developer.homekit; do
+            if ! has_ent "$key"; then
+              /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: dropped $key"
+            fi
           done
           if ! has_ent com.apple.developer.applesignin; then
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
@@ -214,6 +216,7 @@ jobs:
         env:
           BUNDLE_ID: ${{ steps.prov.outputs.bundle_id }}
           TEAM_ID: ${{ steps.prov.outputs.team_id }}
+          PROFILE_UUID: ${{ steps.prov.outputs.profile_uuid }}
         run: |
           set -euo pipefail
           xcodegen generate --quiet
@@ -224,7 +227,7 @@ jobs:
             -configuration Release \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
