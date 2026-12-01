@@ -148,7 +148,7 @@ final class PetWindow: NSObject {
             let minX = insets.left + 8, maxX = b.width - insets.right - 8 - side.width
             let minY = insets.top + 8, maxY = b.height - insets.bottom - 8 - side.height
             // Snaps to the nearer side, keeping its height.
-            let target = CGRect(x: x < b.width / 2 ? minX : maxX, y: min(max(y - side.height / 2, minY), maxY), size: side)
+            let target = CGRect(x: x < b.width / 2 ? minX : maxX, y: min(max(y - side.height / 2, minY), maxY), width: side.width, height: side.height)
             UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0, options: [.allowUserInteraction]) {
                 window.frame = target
             }
