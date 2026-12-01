@@ -264,7 +264,17 @@ jobs:
           echo "--- export.log (errors + tail):"; grep -n -i -E 'error|fail|No profiles|requires|provisioning|Signing identity|exportArchive|EXPORT' build/export.log | head -60 || true
           echo "--- export.log tail:"; tail -30 build/export.log || true
           echo "--- xcodebuild logs:"; ls -t ~/Library/Logs/xcodebuild/ 2>/dev/null | head -3 || true
-          exit "$rc"
+          if [ "$rc" -ne 0 ] || ! ls build/export/*.ipa >/dev/null 2>&1; then
+            echo "--- exportArchive 没出 ipa（rc=$rc），改用手工打包：archive 已签好，ipa = Payload/<App>.app 的 zip"
+            rm -rf build/export && mkdir -p build/export/Payload
+            app=$(ls -d build/DshIOS.xcarchive/Products/Applications/*.app | head -1)
+            cp -R "$app" build/export/Payload/
+            (cd build/export && zip -qry "DshIOS.ipa" Payload)
+            echo "--- 手工打包完成:"; ls -la build/export
+            echo "--- 验证签名:"; codesign -dv --verbose=2 build/export/Payload/*.app 2>&1 | grep -E "Identifier|Authority|TeamIdentifier" || true
+            echo "--- 验证描述文件:"; security cms -D -i build/export/Payload/*.app/embedded.mobileprovision 2>/dev/null | /usr/libexec/PlistBuddy -c "Print :Name" -c "Print :ProvisionedDevices:0" /dev/stdin || true
+          fi
+          ls build/export/*.ipa
 
       - name: 上传 ipa
         uses: actions/upload-artifact@v4
