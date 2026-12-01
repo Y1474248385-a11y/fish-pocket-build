@@ -193,7 +193,8 @@ jobs:
           fi
           # 这份描述文件只覆盖主 app：把三个扩展从主 app 的依赖里摘掉，archive 里就只剩 DshIOS。
           #   想加回来，需要各自 bundle id 的描述文件（.Share / .LiveActivity / .watchkitapp）。
-          sed -i '' -E '/- target: Dsh(LiveActivity|Share|Watch)$/d' project.yml
+          # 上游把依赖写成了 `- target: DshShare${edition}` 这种带变量的形式，末尾锚定会漏掉，改成按前缀删。
+          sed -i '' -E '/- target: Dsh(LiveActivity|Share|Watch)/d' project.yml
           # project.yml 的 entitlements.properties 只是 xcodegen 的生成源，且已在上一步生成过工程；
           # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
           ENT="DshIOS/DshIOS.entitlements"
@@ -213,7 +214,34 @@ jobs:
           echo "--- final entitlements ---"
           cat "$ENT"
           # 只在 DshIOS target 的 settings.base 里声明 Manual + profile UUID（不会继承给库 target）
-          python3 -c 'import re,sys; uuid,team=sys.argv[1],sys.argv[2]; y=open("project.yml").read(); m=re.search(r"(\n  DshIOS:\n.*?\n    settings:\n      base:\n)",y,re.S); assert m,"DshIOS settings.base not found"; inj=("        CODE_SIGN_STYLE: Manual\n"+"        PROVISIONING_PROFILE_SPECIFIER: %s\n"+"        DEVELOPMENT_TEAM: %s\n")%(uuid,team); open("project.yml","w").write(y[:m.end()]+inj+y[m.end():]); print("injected into DshIOS settings.base")' "$PROFILE_UUID" "$TEAM_ID"
+          cat > /tmp/inject.py <<'PYEOF'
+import sys
+u, t = sys.argv[1], sys.argv[2]
+y = open("project.yml").read()
+k = "\n  DshIOS:\n"
+i = y.find(k)
+assert i >= 0, "DshIOS target missing"
+start = i + len(k)
+# Find the end of this target: the next line starting with exactly two spaces and a key,
+# or a top-level key.
+lines = y[start:].split("\n")
+n = 0
+for line in lines:
+    if line and not line.startswith("    "):
+        break
+    n += 1
+seg = "\n".join(lines[:n])
+end = start + len(seg) + (1 if n < len(lines) else 0)
+block = "    settings:\n      base:\n        CODE_SIGN_STYLE: Manual\n        PROVISIONING_PROFILE_SPECIFIER: %s\n        DEVELOPMENT_TEAM: %s\n" % (u, t)
+if "    settings:\n      base:\n" in seg:
+    seg2 = seg.replace("    settings:\n      base:\n", block, 1)
+else:
+    seg2 = seg.rstrip("\n") + "\n" + block + ("\n" if n < len(lines) else "")
+y = y[:start] + seg2 + y[end:]
+open("project.yml", "w").write(y)
+print("injected signature settings into DshIOS target")
+PYEOF
+          python3 /tmp/inject.py "$PROFILE_UUID" "$TEAM_ID"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER" project.yml
 
       - name: 编译并归档（真机）

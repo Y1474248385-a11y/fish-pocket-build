@@ -871,7 +871,11 @@ private struct UserBubbleStyle: ViewModifier {
         content
             // `.primary` is the inherited style: a plain bubble stays as it was.
             .foregroundStyle(tint.map { AnyShapeStyle($0.text) } ?? AnyShapeStyle(.primary))
-            .background(tint?.fill ?? Palette.bubble, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            // 「极夜终端」: a bevelled bubble with one hairline outline, not a rounded one.
+            .background { Bevel(cut: 8).fill(tint?.fill ?? Palette.bubble) }
+            .overlay {
+                Bevel(cut: 8).strokeBorder(tint == nil ? Palette.stroke : .clear, lineWidth: Noir.hairline)
+            }
     }
 }
 

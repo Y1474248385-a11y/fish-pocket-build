@@ -97,7 +97,11 @@ struct RootView: View {
 
     var body: some View {
         content
+            // 「极夜终端」: all-monospace type (a `.font(.body)` without a design follows this),
+            // and the coordinate grid behind every page.
+            .fontDesign(.monospaced)
             .background(WindowAppearance(style: ThemePreference.style(themePreference)))
+            .background(NoirGrid().ignoresSafeArea())
             .onOpenURL { url in
                 // The call's own link brings its screen back over whatever is open.
                 if DshLink(url: url) == .call { CallCenter.shared.expand(); return }
