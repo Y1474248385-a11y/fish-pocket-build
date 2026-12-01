@@ -89,7 +89,7 @@ final class PetWindow: NSObject {
         guard let window, let host else { return }
         window.overrideUserInterfaceStyle = CallWindow.appStyle(in: scene, besides: window)
         host.rootView = AnyView(FloatingPetView(size: size).environmentObject(PetStore.shared))
-        window.frame = CGRect(origin: CGPoint(x: start.x - size.width / 2, y: start.y - size.height / 2), size: size)
+        window.frame = CGRect(x: start.x - size.width / 2, y: start.y - size.height / 2, width: size.width, height: size.height)
         window.isHidden = false
         window.alpha = 0
         UIView.animate(withDuration: 0.25, delay: 0) { window.alpha = 1 }
@@ -98,7 +98,7 @@ final class PetWindow: NSObject {
     /// Back onto the composer.
     func dockBack() {
         guard let window else { return }
-        UIView.animate(withDuration: 0.2, options: [.curveEaseIn]) { window.alpha = 0 } completion: { _ in
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) { window.alpha = 0 } completion: { _ in
             window.isHidden = true
             window.alpha = 1
         }
