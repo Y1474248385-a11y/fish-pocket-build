@@ -145,8 +145,10 @@ jobs:
           uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/prov.plist")
           name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/prov.plist")
           echo "profile_name=$name" >> "$GITHUB_OUTPUT"
+          echo "profile_uuid=$uuid" >> "$GITHUB_OUTPUT"
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp "$RUNNER_TEMP/prov.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$uuid.mobileprovision
+          ls -la ~/Library/MobileDevice/Provisioning\ Profiles/
           # Does the profile carry an app group? Keep it only if so.
           groups=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$RUNNER_TEMP/prov.plist" 2>/dev/null || true)
           if echo "$groups" | grep -q "group.com.wsw.dsh-ios"; then
@@ -154,12 +156,11 @@ jobs:
           else
             echo "app_group=0" >> "$GITHUB_OUTPUT"
           fi
-          echo "profile_uuid=$uuid" >> "$GITHUB_OUTPUT"
-          ls -la ~/Library/MobileDevice/Provisioning\ Profiles/ || true
           echo "profile: $name ($uuid) bundle=$bundle_id app_group=$(echo "$groups" | tr -d '\n')"
 
       - name: 按描述文件改 project.yml
         env:
+          PROFILE_UUID: ${{ steps.prov.outputs.profile_uuid }}
           BUNDLE_ID: ${{ steps.prov.outputs.bundle_id }}
           TEAM_ID: ${{ steps.prov.outputs.team_id }}
           APP_GROUP: ${{ steps.prov.outputs.app_group }}
@@ -171,6 +172,24 @@ jobs:
           sed -i '' -E "s/com\.wsw\.dsh-ios/${BUNDLE_ID}/g" project.yml
           sed -i '' -E "s/^( *DEVELOPMENT_TEAM: ).*/\1\"${TEAM_ID}\"/" project.yml
           sed -i '' -E "s/^( *CODE_SIGN_STYLE: ).*/\1Manual/" project.yml
+          # options 级的签名设置会被所有 target 继承（DshRoot/SwiftMath 不该有 profile）。
+          # 把 CODE_SIGN_STYLE 从 options 挪掉，只在 DshIOS target 的 settings.base 里声明 Manual + profile UUID。
+          sed -i '' -E '/^( *CODE_SIGN_STYLE: ).*/d' project.yml
+          python3 - "$PROFILE_UUID" "$TEAM_ID" <<'PYEOF'
+import re, sys
+uuid, team = sys.argv[1], sys.argv[2]
+y = open('project.yml').read()
+# locate DshIOS target block and its settings.base
+m = re.search(r'(\n  DshIOS:\n.*?\n    settings:\n      base:\n)', y, re.S)
+assert m, 'DshIOS settings.base not found'
+inject = (f"        CODE_SIGN_STYLE: Manual\n"
+          f"        PROVISIONING_PROFILE_SPECIFIER: {uuid}\n"
+          f"        DEVELOPMENT_TEAM: {team}\n")
+y = y[:m.end()] + inject + y[m.end():]
+open('project.yml','w').write(y)
+print("injected into DshIOS settings.base")
+PYEOF
+          grep -n "CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER\|DEVELOPMENT_TEAM" project.yml
           # 这个描述文件里没有的 entitlement 一律去掉，不然签不过：
           #   App Group（小组件/分享扩展会退化，主 app 不受影响）
           #   Sign in with Apple（Fish Pocket 账号登录不可用）
@@ -191,24 +210,16 @@ jobs:
           # 这份描述文件只覆盖主 app：把三个扩展从主 app 的依赖里摘掉，archive 里就只剩 DshIOS。
           #   想加回来，需要各自 bundle id 的描述文件（.Share / .LiveActivity / .watchkitapp）。
           sed -i '' -E '/- target: Dsh(LiveActivity|Share|Watch)$/d' project.yml
-          # project.yml 的 entitlements.properties 只是 xcodegen 的生成源，且已在上一步生成过工程；
-          # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
-          ENT="DshIOS/DshIOS.entitlements"
-          for key in com.apple.developer.healthkit com.apple.developer.homekit; do
-            if ! has_ent "$key"; then
-              /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: dropped $key"
-            fi
-          done
-          if ! has_ent com.apple.developer.applesignin; then
-            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
-            echo "entitlements: dropped applesignin"
-          fi
+          # xcodegen 会把 project.yml 的 properties 合并进仓库里的 .entitlements 物理文件，
+          # 光删 properties 没用，文件里原有的 key 还在；直接用 PlistBuddy 从文件里删。
+          ENT=DshIOS/DshIOS.entitlements
           if [ "$APP_GROUP" = "0" ]; then
             /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$ENT" 2>/dev/null || true
-            echo "entitlements: dropped application-groups"
           fi
-          echo "--- final entitlements ---"
-          cat "$ENT"
+          has_ent com.apple.developer.applesignin || /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
+          has_ent com.apple.developer.healthkit    || /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.healthkit" "$ENT" 2>/dev/null || true
+          has_ent com.apple.developer.homekit     || /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.homekit" "$ENT" 2>/dev/null || true
+          echo "--- $ENT after:"; cat "$ENT"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE" project.yml
 
       - name: 编译并归档（真机）
@@ -220,6 +231,12 @@ jobs:
         run: |
           set -euo pipefail
           xcodegen generate --quiet
+          # 诊断：打印 xcodebuild 自认的签名设置，失败时能一眼看出 profile/entitlements 对不对
+          xcodebuild -project DshIOS.xcodeproj -scheme DshIOS -showBuildSettings \
+            -destination 'generic/platform=iOS' -configuration Release \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
+            2>/dev/null | grep -E "PROVISIONING_PROFILE|CODE_SIGN_IDENTITY|CODE_SIGN_ENTITLEMENTS|PRODUCT_BUNDLE_IDENTIFIER|DEVELOPMENT_TEAM" || true
+          echo "--- entitlements:"; cat DshIOS/DshIOS.entitlements
           xcodebuild -project DshIOS.xcodeproj -scheme DshIOS \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
@@ -227,7 +244,6 @@ jobs:
             -configuration Release \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
