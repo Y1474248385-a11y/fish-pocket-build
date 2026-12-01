@@ -130,22 +130,22 @@ final class PetStore: ObservableObject {
         else if waiting { next = .notification }
         else if compacting { next = .sweeping }
         else if subAgents > 0 { next = .juggling }
-        else if busy > 0 { next = .thinkingOrWorking(busy: busy) }
+        else if busy > 0 { next = thinkingOrWorking(busy: busy) }
         else if done { next = .attention }
         else { next = .idle }
         tier = max(busy, subAgents)
         transition(next)
     }
 
+    /// Thinking while only reasoning; working once a tool runs. Kept from the last state.
     private func thinkingOrWorking(busy: Int) -> PetState {
-        // Kept from the last call: thinking when only reasoning, working once a tool runs.
-        state == .thinking && busy > 0 ? .thinking : .working
+        state == .thinking ? .thinking : .working
     }
 
     func transition(_ next: PetState) {
         guard next != state else { return }
         // A one-off plays at least minDisplay; a lower state does not cut it short.
-        if state.oneOff, Date().timeIntervalSince(stateSince) < minDisplay(state) / 1000, next.priority < state.priority { return }
+        if state.oneOff, Date().timeIntervalSince(stateSince) < Double(minDisplay(state)) / 1000, next.priority < state.priority { return }
         state = next
         stateSince = Date()
     }
