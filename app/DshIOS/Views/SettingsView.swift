@@ -122,6 +122,9 @@ private struct SettingsList: View {
 
             Section {
                 Toggle(isOn: $widgetTitles) { Label("显示会话标题", systemImage: "eye") }
+                NavigationLink { PetSettingsPage() } label: {
+                    row("宠物", "sparkles")
+                }
             } header: {
                 Text("小组件")
             } footer: {
