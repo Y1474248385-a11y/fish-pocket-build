@@ -214,34 +214,9 @@ jobs:
           echo "--- final entitlements ---"
           cat "$ENT"
           # 只在 DshIOS target 的 settings.base 里声明 Manual + profile UUID（不会继承给库 target）
-          cat > /tmp/inject.py <<'PYEOF'
-import sys
-u, t = sys.argv[1], sys.argv[2]
-y = open("project.yml").read()
-k = "\n  DshIOS:\n"
-i = y.find(k)
-assert i >= 0, "DshIOS target missing"
-start = i + len(k)
-# Find the end of this target: the next line starting with exactly two spaces and a key,
-# or a top-level key.
-lines = y[start:].split("\n")
-n = 0
-for line in lines:
-    if line and not line.startswith("    "):
-        break
-    n += 1
-seg = "\n".join(lines[:n])
-end = start + len(seg) + (1 if n < len(lines) else 0)
-block = "    settings:\n      base:\n        CODE_SIGN_STYLE: Manual\n        PROVISIONING_PROFILE_SPECIFIER: %s\n        DEVELOPMENT_TEAM: %s\n" % (u, t)
-if "    settings:\n      base:\n" in seg:
-    seg2 = seg.replace("    settings:\n      base:\n", block, 1)
-else:
-    seg2 = seg.rstrip("\n") + "\n" + block + ("\n" if n < len(lines) else "")
-y = y[:start] + seg2 + y[end:]
-open("project.yml", "w").write(y)
-print("injected signature settings into DshIOS target")
-PYEOF
-          python3 /tmp/inject.py "$PROFILE_UUID" "$TEAM_ID"
+          # 签名设置不再写进 project.yml：上游把 DshIOS 改成了 targetTemplates 形式，
+          # 往里注入容易和上游结构打架。改成在 xcodebuild 命令行上传，只作用于这次构建。
+          echo "signing: profile $PROFILE_UUID team $TEAM_ID passed on the xcodebuild command line"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER" project.yml
 
       - name: 编译并归档（真机）
@@ -257,6 +232,7 @@ PYEOF
           xcodebuild -project DshIOS.xcodeproj -scheme DshIOS -showBuildSettings \
             -destination 'generic/platform=iOS' -configuration Release \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             2>/dev/null | grep -E "PROVISIONING_PROFILE|CODE_SIGN_IDENTITY|CODE_SIGN_ENTITLEMENTS|PRODUCT_BUNDLE_IDENTIFIER|DEVELOPMENT_TEAM" || true
           xcodebuild -project DshIOS.xcodeproj -scheme DshIOS \
             -destination 'generic/platform=iOS' \
@@ -265,6 +241,7 @@ PYEOF
             -configuration Release \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
