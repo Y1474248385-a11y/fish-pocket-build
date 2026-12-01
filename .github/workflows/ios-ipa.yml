@@ -248,6 +248,7 @@ jobs:
           BUNDLE_ID: ${{ steps.prov.outputs.bundle_id }}
           TEAM_ID: ${{ steps.prov.outputs.team_id }}
           PROFILE_NAME: ${{ steps.prov.outputs.profile_name }}
+          PROFILE_UUID: ${{ steps.prov.outputs.profile_uuid }}
         run: |
           set -euo pipefail
           cat > build/ExportOptions.plist <<PLIST
@@ -255,16 +256,22 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>method</key><string>release-testing</string>
+            <key>method</key><string>release-ad-hoc</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>manual</string>
             <key>compileBitcode</key><false/>
             <key>destination</key><string>export</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key><string>${PROFILE_UUID}</string>
+            </dict>
+            <key>signingCertificate</key><string>Apple Distribution</string>
           </dict>
           </plist>
           xcodebuild -exportArchive -archivePath build/DshIOS.xcarchive \
-            -exportPath build/export -exportOptionsPlist build/ExportOptions.plist -quiet
-          ls -la build/export
+            -exportPath build/export -exportOptionsPlist build/ExportOptions.plist
+          echo "--- export dir:"; ls -la build/export
+          ls build/export/*.ipa
 
       - name: 上传 ipa
         uses: actions/upload-artifact@v4
