@@ -193,7 +193,7 @@ struct PetPack {
         /// `tickle2` → `tickle` when the digits are 2 or more; nil for a plain name or a `1` suffix.
         func numberedBase(_ key: String) -> String? {
             let digits = key.reversed().prefix(while: \.isNumber)
-            guard let n = Int(digits), n >= 2 else { return nil }
+            guard let n = Int(String(digits)), n >= 2 else { return nil }
             let base = String(key.dropLast(digits.count))
             return base.isEmpty ? nil : base
         }
