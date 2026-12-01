@@ -5,7 +5,7 @@ on:
     types: [completed]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 jobs:
@@ -30,10 +30,6 @@ jobs:
           printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0">' '<dict>' '  <key>items</key>' '  <array>' '    <dict>' '      <key>assets</key>' '      <array>' '        <dict>' '          <key>kind</key><string>software-package</string>' '          <key>url</key><string>https://y1474248385-a11y.github.io/fish-pocket-build/ota/DshIOS.ipa</string>' '        </dict>' '      </array>' '      <key>metadata</key>' '      <dict>' '        <key>bundle-identifier</key><string>com.89xSH.6WsVa</string>' '        <key>bundle-version</key><string>1.0</string>' '        <key>kind</key><string>software</string>' '        <key>title</key><string>Fish Pocket</string>' '      </dict>' '    </dict>' '  </array>' '</dict>' '</plist>' > ota/manifest.plist
           printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><title>Fish Pocket</title></head>' '<body style="font-family:-apple-system;padding:2em;text-align:center"><h2>Fish Pocket</h2>' '<a href="itms-services://?action=download-manifest&url=https://y1474248385-a11y.github.io/fish-pocket-build/ota/manifest.plist" style="display:inline-block;padding:1em 2em;background:#007aff;color:#fff;border-radius:12px;text-decoration:none;font-size:1.2em">点此安装</a>' '<p style="color:#888;margin-top:2em">装完去 设置 → 通用 → VPN与设备管理 → 信任 maobao chen</p></body></html>' > ota/index.html
           ls -la ota
-      - name: 启用 Pages
-        run: gh api -X POST repos/Y1474248385-a11y/fish-pocket-build/pages -f build_type=workflow 2>/dev/null || gh api -X PUT repos/Y1474248385-a11y/fish-pocket-build/pages -f build_type=workflow
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
