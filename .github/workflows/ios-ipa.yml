@@ -218,9 +218,7 @@ jobs:
           # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
           ENT="DshIOS/DshIOS.entitlements"
           for key in com.apple.developer.healthkit com.apple.developer.homekit; do
-            if ! has_ent "$key"; then
-              /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: dropped $key"
-            fi
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: force-dropped $key (profile check unreliable at codesign time)"
           done
           if ! has_ent com.apple.developer.applesignin; then
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
