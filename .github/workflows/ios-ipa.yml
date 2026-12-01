@@ -192,11 +192,10 @@ jobs:
           # project.yml 的 entitlements.properties 只是 xcodegen 的生成源，且已在上一步生成过工程；
           # xcodebuild 读的是 DshIOS/DshIOS.entitlements 物理文件，必须直接改它。
           ENT="DshIOS/DshIOS.entitlements"
-          for key in com.apple.developer.healthkit com.apple.developer.homekit; do
-            if ! has_ent "$key"; then
-              /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" 2>/dev/null || true
-              echo "entitlements: dropped $key"
-            fi
+          # HealthKit / HomeKit 在描述文件里虽然存在，但 Xcode 的 profile 匹配对这两项判定不稳，
+          # 删掉最稳（健康与智能家居是附加能力，不影响主 app 运行）。
+          for key in com.apple.developer.healthkit com.apple.developer.healthkit.access com.apple.developer.homekit; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$ENT" >/dev/null 2>&1 && echo "entitlements: dropped $key"
           done
           if ! has_ent com.apple.developer.applesignin; then
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$ENT" 2>/dev/null || true
