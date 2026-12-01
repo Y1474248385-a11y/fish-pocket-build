@@ -435,3 +435,18 @@ extension PetPack {
         }
     }
 }
+
+// MARK: - Fallback
+
+extension PetPack {
+    /// Shown when nothing loaded: a single empty frame, so the UI never crashes on a missing pack.
+    static let placeholder = PetPack(
+        schema: 1, id: "placeholder", name: "宠物", author: nil, license: nil, source: nil,
+        pixelArt: true, scale: 1, canvas: Box(x: 0, y: 0, w: 32, h: 32), anchorX: 16, baseline: 32,
+        contentBox: Box(x: 4, y: 4, w: 24, h: 24), animations: ["idle": placeholderAnimation],
+        states: ["idle": ["idle"]], tiers: [:], minDisplay: [:], autoReturn: [:], playMs: [:],
+        reactions: [:], roamAnim: nil, roamFacing: "front", sleepAfterMS: 60_000, wakeMs: nil,
+        hitBoxes: [:], hitBoxByAnim: [:], idlePool: [], idleEvery: Every(), bonus: [:], folder: nil
+    )
+    static let placeholderAnimation = Animation(name: "idle", sheet: "idle.png", frameW: 1, frameH: 1, cols: 1, box: Box(x: 0, y: 0, w: 1, h: 1), frames: [Frame(i: 0, ms: 1000)])
+}
