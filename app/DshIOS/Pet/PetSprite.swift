@@ -49,13 +49,13 @@ private struct PetCanvas: View {
         let pixelArt = pack.pixelArt
         let sc = scale
         return Canvas { ctx, _ in
-            guard let image else { return }
-            let px = Double(image.scale)
-            let srcPts = CGRect(x: src.minX / px, y: src.minY / px, width: src.width / px, height: src.height / px)
+            guard let image, let cg = image.cgImage else { return }
+            // The sheet is at its own pixel size; crop the cell in sheet pixels.
+            guard let cell = cg.cropping(to: src) else { return }
             let dst = CGRect(x: box.x * sc, y: box.y * sc, width: box.w * sc, height: box.h * sc)
-            var img = Image(uiImage: image)
-            img = img.interpolation(pixelArt ? .none : .medium)
-            ctx.draw(img, in: dst, from: srcPts)
+            var img = Image(decorative: cell, scale: image.scale)
+            if pixelArt { img = img.interpolation(.none) } else { img = img.interpolation(.medium) }
+            ctx.draw(img, in: dst)
         }
     }
 }
