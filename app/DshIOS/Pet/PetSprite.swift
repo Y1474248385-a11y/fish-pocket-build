@@ -24,25 +24,40 @@ struct PetSprite: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: UIAccessibility.isReduceMotionEnabled)) { context in
-            Canvas { ctx, _ in
-                let now = store.now
-                let anim = now.animation
-                let t = Int(context.date.timeIntervalSince(now.since) * 1000)
-                let cell = anim.cell(at: t)
-                guard let image = PetSheet.image(pack, anim.sheet) else { return }
-                let src = anim.sourceRect(cell.i)
-                let px = Double(image.scale)
-                let srcPts = CGRect(x: src.minX / px, y: src.minY / px, width: src.width / px, height: src.height / px)
-                let dst = CGRect(x: anim.box.x * scale, y: anim.box.y * scale, width: anim.box.w * scale, height: anim.box.h * scale)
-                ctx.drawLayer { layer in
-                    layer.interpolationQuality = pack.pixelArt ? .none : .medium
-                    layer.draw(Image(image), in: dst, from: srcPts)
-                }
-            }
-            .frame(width: canvasSize.width, height: canvasSize.height)
+            PetCanvas(pack: pack, scale: scale, date: context.date)
+                .frame(width: canvasSize.width, height: canvasSize.height)
         }
         .frame(width: canvasSize.width, height: canvasSize.height)
         .accessibilityHidden(true)
+    }
+}
+
+/// One frame, drawn where its box sits on the canvas.
+private struct PetCanvas: View {
+    let pack: PetPack
+    let scale: Double
+    let date: Date
+
+    var body: some View {
+        let now = PetStore.shared.now
+        let anim = now.animation
+        let t = Int(date.timeIntervalSince(now.since) * 1000)
+        let cell = anim.cell(at: t)
+        let src = anim.sourceRect(cell.i)
+        let box = anim.box
+        let image = PetSheet.image(pack, anim.sheet)
+        let pixelArt = pack.pixelArt
+        let sc = scale
+        return Canvas { ctx, _ in
+            guard let image else { return }
+            let px = Double(image.scale)
+            let srcPts = CGRect(x: src.minX / px, y: src.minY / px, width: src.width / px, height: src.height / px)
+            let dst = CGRect(x: box.x * sc, y: box.y * sc, width: box.w * sc, height: box.h * sc)
+            ctx.drawLayer { layer in
+                layer.interpolationQuality = pixelArt ? .none : .medium
+                layer.draw(Image(image), in: dst, from: srcPts)
+            }
+        }
     }
 }
 
