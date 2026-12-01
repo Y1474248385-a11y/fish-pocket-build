@@ -3,7 +3,7 @@ import SwiftUI
 /// A desktop pet, in dsh-Go's pack format (`docs/design/pets.md` §3 there): a folder with
 /// `pack.json` and one PNG sheet per animation, each sheet a grid of cells.
 /// State and reaction names follow Clawd on Desk, as the format does.
-struct PetPack {
+struct PetPack: Identifiable {
     struct Frame: Codable, Equatable {
         let i: Int
         let ms: Int
