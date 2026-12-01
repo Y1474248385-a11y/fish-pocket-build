@@ -103,10 +103,18 @@ final class PetStore: ObservableObject {
     init() {
         packs = PetPack.builtIn
         imported = (try? PetPack.loadImported()) ?? []
+        if packs.isEmpty {
+            // The folder reference is `Packs` in the bundle; if that fails, try the bundle root's
+            // known pack ids directly.
+            packs = ["deepy-whale", "whale-girl", "pink-fish"].compactMap { PetPack.load(Bundle.main.bundleURL.appendingPathComponent("Packs/\($0)")) }
+        }
     }
 
     var all: [PetPack] { packs + imported }
-    var current: PetPack { all.first { $0.id == PetPrefs.packID } ?? all[0] }
+    /// Never empty: a pack that fails to load falls back to a drawn placeholder.
+    var current: PetPack {
+        all.first { $0.id == PetPrefs.packID } ?? all.first ?? .placeholder
+    }
     var quiet: Bool { UserDefaults.standard.bool(forKey: PetPrefs.quietKey) }
     var enabled: Bool { UserDefaults.standard.object(forKey: PetPrefs.enabledKey) as? Bool ?? true }
 
@@ -116,7 +124,11 @@ final class PetStore: ObservableObject {
             return (a, stateSince)
         }
         reaction = nil
-        let a = current.animation(for: state.rawValue, tier: tier) ?? current.animations[current.states["idle"]![0]]!
+        let idleName = current.states["idle"]?.first
+        let a = current.animation(for: state.rawValue, tier: tier)
+            ?? idleName.flatMap { current.animations[$0] }
+            ?? current.animations.values.first
+            ?? .placeholderAnimation
         return (a, stateSince)
     }
 
