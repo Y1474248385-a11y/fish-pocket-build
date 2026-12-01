@@ -213,19 +213,7 @@ jobs:
           echo "--- final entitlements ---"
           cat "$ENT"
           # 只在 DshIOS target 的 settings.base 里声明 Manual + profile UUID（不会继承给库 target）
-          python3 - "$PROFILE_UUID" "$TEAM_ID" <<'PYEOF'
-import re, sys
-uuid, team = sys.argv[1], sys.argv[2]
-y = open('project.yml').read()
-m = re.search(r'(\n  DshIOS:\n.*?\n    settings:\n      base:\n)', y, re.S)
-assert m, 'DshIOS settings.base not found'
-inject = ("        CODE_SIGN_STYLE: Manual\n"
-          "        PROVISIONING_PROFILE_SPECIFIER: %s\n"
-          "        DEVELOPMENT_TEAM: %s\n") % (uuid, team)
-y = y[:m.end()] + inject + y[m.end():]
-open('project.yml', 'w').write(y)
-print("injected into DshIOS settings.base")
-PYEOF
+          python3 -c 'import re,sys; uuid,team=sys.argv[1],sys.argv[2]; y=open("project.yml").read(); m=re.search(r"(\n  DshIOS:\n.*?\n    settings:\n      base:\n)",y,re.S); assert m,"DshIOS settings.base not found"; inj=("        CODE_SIGN_STYLE: Manual\n"+"        PROVISIONING_PROFILE_SPECIFIER: %s\n"+"        DEVELOPMENT_TEAM: %s\n")%(uuid,team); open("project.yml","w").write(y[:m.end()]+inj+y[m.end():]); print("injected into DshIOS settings.base")' "$PROFILE_UUID" "$TEAM_ID"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER" project.yml
 
       - name: 编译并归档（真机）
