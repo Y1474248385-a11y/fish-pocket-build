@@ -92,7 +92,7 @@ final class PetWindow: NSObject {
         window.frame = CGRect(origin: CGPoint(x: start.x - size.width / 2, y: start.y - size.height / 2), size: size)
         window.isHidden = false
         window.alpha = 0
-        UIView.animate(withDuration: 0.25) { window.alpha = 1 }
+        UIView.animate(withDuration: 0.25, delay: 0) { window.alpha = 1 }
     }
 
     /// Back onto the composer.
