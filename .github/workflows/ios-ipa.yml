@@ -174,25 +174,10 @@ jobs:
           # options 级的签名设置会被所有 target 继承（DshRoot/SwiftMath 不该有 profile）：
           # 从 options 删掉，稍后只在 DshIOS target 的 settings.base 里声明。
           sed -i '' -E '/^( *CODE_SIGN_STYLE: ).*/d' project.yml
-          # CLI 级的 PROVISIONING_PROFILE_SPECIFIER 会落在每一个 target（含 DshRoot/SwiftMath，
-          # 它们不支持 profile，直接报错）。所以 profile 只写进 project.yml 的签名 settings 组，
-          # 该组只挂在四个带签名的 target 模板（App/LiveActivity/Share/Watch）上：
-          sed "s/^          //" <<"PYEOF" | python3 - "$PROFILE_UUID"
-          import re, sys
-          uuid = sys.argv[1]
-          src = open('project.yml').read()
-          block = ("    signing:\n"
-                   "      CODE_SIGN_STYLE: Manual\n"
-                   "      PROVISIONING_PROFILE_SPECIFIER: \"%s\"\n"
-                   "      CODE_SIGN_IDENTITY: \"Apple Distribution\"\n" % uuid)
-          for tmpl in ["App", "LiveActivity", "Share", "Watch"]:
-              m = re.search(r"(  %s:\n    type: [^\n]+\n)" % tmpl, src)
-              sm = re.compile(r"\n(    settings:\n)").search(src, m.end())
-              src = src[:sm.end()] + "      groups: [signing]\n" + src[sm.end():]
-          src = src.replace("settingGroups:", "settingGroups:\n  signing:\n" + block, 1)
-          open('project.yml','w').write(src)
-          print("signing group injected")
-          PYEOF
+          # profile 只写进 DshIOS 这一个 target（scripts/inject-signing.py）。
+          # xcodebuild 的命令行参数和 options/settingGroups 都会落到所有 target，
+          # SwiftMath、DshRoot 不支持 profile，一传就报错。
+          python3 ../scripts/inject-signing.py "$PROFILE_UUID" "$TEAM_ID"
           # 这个描述文件里没有的 entitlement 一律去掉，不然签不过：
           #   App Group（小组件/分享扩展会退化，主 app 不受影响）
           #   Sign in with Apple（Fish Pocket 账号登录不可用）
@@ -248,8 +233,6 @@ jobs:
             -derivedDataPath build/DerivedData \
             -skipPackagePluginValidation \
             -configuration Release \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
             -quiet
