@@ -51,6 +51,7 @@ targets:
       - path: DshIOS
         excludes:
           - "MiniApps/MiniAppExamples/**"
+          - "Pet/Packs/**"
       # 我的应用's examples, each a folder as the agent would write one (MiniAppExamples.swift).
       - path: DshIOS/MiniApps/MiniAppExamples
         type: folder
