@@ -268,10 +268,18 @@ jobs:
             <key>signingCertificate</key><string>Apple Distribution</string>
           </dict>
           </plist>
+          echo "--- archive contents:"; ls -la build/DshIOS.xcarchive
+          set +e
           xcodebuild -exportArchive -archivePath build/DshIOS.xcarchive \
-            -exportPath build/export -exportOptionsPlist build/ExportOptions.plist
-          echo "--- export dir:"; ls -la build/export
-          ls build/export/*.ipa
+            -exportPath build/export -exportOptionsPlist build/ExportOptions.plist -verbose 2>&1 | tee build/export.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "--- xcodebuild -exportArchive exit code: $rc"
+          echo "--- export dir:"; ls -la build/export || true
+          echo "--- archive has signed app?"; ls -la build/DshIOS.xcarchive/Products/Applications/ || true
+          echo "--- export.log tail:"; tail -40 build/export.log || true
+          echo "--- xcodebuild logs:"; ls -t ~/Library/Logs/xcodebuild/ 2>/dev/null | head -3 || true
+          exit $rc
 
       - name: 上传 ipa
         uses: actions/upload-artifact@v4
