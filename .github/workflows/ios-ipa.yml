@@ -174,6 +174,25 @@ jobs:
           # options 级的签名设置会被所有 target 继承（DshRoot/SwiftMath 不该有 profile）：
           # 从 options 删掉，稍后只在 DshIOS target 的 settings.base 里声明。
           sed -i '' -E '/^( *CODE_SIGN_STYLE: ).*/d' project.yml
+          # CLI 级的 PROVISIONING_PROFILE_SPECIFIER 会落在每一个 target（含 DshRoot/SwiftMath，
+          # 它们不支持 profile，直接报错）。所以 profile 只写进 project.yml 的签名 settings 组，
+          # 该组只挂在四个带签名的 target 模板（App/LiveActivity/Share/Watch）上：
+          sed "s/^          //" <<"PYEOF" | python3 - "$PROFILE_UUID"
+          import re, sys
+          uuid = sys.argv[1]
+          src = open('project.yml').read()
+          block = ("    signing:\n"
+                   "      CODE_SIGN_STYLE: Manual\n"
+                   "      PROVISIONING_PROFILE_SPECIFIER: \"%s\"\n"
+                   "      CODE_SIGN_IDENTITY: \"Apple Distribution\"\n" % uuid)
+          for tmpl in ["App", "LiveActivity", "Share", "Watch"]:
+              m = re.search(r"(  %s:\n    type: [^\n]+\n)" % tmpl, src)
+              sm = re.compile(r"\n(    settings:\n)").search(src, m.end())
+              src = src[:sm.end()] + "      groups: [signing]\n" + src[sm.end():]
+          src = src.replace("settingGroups:", "settingGroups:\n  signing:\n" + block, 1)
+          open('project.yml','w').write(src)
+          print("signing group injected")
+          PYEOF
           # 这个描述文件里没有的 entitlement 一律去掉，不然签不过：
           #   App Group（小组件/分享扩展会退化，主 app 不受影响）
           #   Sign in with Apple（Fish Pocket 账号登录不可用）
@@ -216,7 +235,7 @@ jobs:
           # 只在 DshIOS target 的 settings.base 里声明 Manual + profile UUID（不会继承给库 target）
           # 签名设置不再写进 project.yml：上游把 DshIOS 改成了 targetTemplates 形式，
           # 往里注入容易和上游结构打架。改成在 xcodebuild 命令行上传，只作用于这次构建。
-          echo "signing: profile $PROFILE_UUID team $TEAM_ID passed on the xcodebuild command line"
+          echo "signing: profile $PROFILE_UUID team $TEAM_ID set in project.yml settings group signing"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|DEVELOPMENT_TEAM\|CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER" project.yml
 
       - name: 编译并归档（真机）
@@ -231,8 +250,6 @@ jobs:
           echo "--- signing build settings (diagnostics):"
           xcodebuild -project DshIOS.xcodeproj -scheme DshIOS -showBuildSettings \
             -destination 'generic/platform=iOS' -configuration Release \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             2>/dev/null | grep -E "PROVISIONING_PROFILE|CODE_SIGN_IDENTITY|CODE_SIGN_ENTITLEMENTS|PRODUCT_BUNDLE_IDENTIFIER|DEVELOPMENT_TEAM" || true
           xcodebuild -project DshIOS.xcodeproj -scheme DshIOS \
             -destination 'generic/platform=iOS' \
@@ -241,8 +258,6 @@ jobs:
             -configuration Release \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
             -quiet
