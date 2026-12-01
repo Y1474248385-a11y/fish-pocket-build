@@ -12,7 +12,7 @@
 # 触发：手动（Run workflow）或推 v* 标签。
 name: iOS 签名 ipa
 
-on:
+"on":
   workflow_dispatch:
   push:
     tags: ["v*"]
