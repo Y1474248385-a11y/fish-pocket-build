@@ -37,6 +37,7 @@ end = start + len(seg) + (1 if n < len(lines) else 0)
 
 insert = (
     "        CODE_SIGN_STYLE: Manual\n"
+    "        CODE_SIGN_IDENTITY: \"Apple Distribution\"\n"
     '        PROVISIONING_PROFILE_SPECIFIER: "%s"\n'
     '        DEVELOPMENT_TEAM: "%s"\n'
 ) % (uuid, team)
