@@ -233,6 +233,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             -skipPackagePluginValidation \
             -configuration Release \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
             ARCHS=arm64 \
             archive -archivePath build/DshIOS.xcarchive \
             -quiet
