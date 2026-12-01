@@ -78,13 +78,13 @@ extension View {
             Bevel(cut: cut).fill(fill)
         }
         .overlay {
-            Bevel(cut: cut).strokeBorder(Palette.stroke, lineWidth: Noir.hairline)
+            Bevel(cut: cut).stroke(Palette.stroke, style: StrokeStyle(lineWidth: Noir.hairline))
         }
     }
 
     /// 只在外面描一圈，不改填充：气泡、卡片这类自己带底的地方。
     func noirOutline(_ color: Color = Palette.stroke, cut: CGFloat = Noir.bevel) -> some View {
-        overlay { Bevel(cut: cut).strokeBorder(color, lineWidth: Noir.hairline) }
+        overlay { Bevel(cut: cut).stroke(color, style: StrokeStyle(lineWidth: Noir.hairline)) }
     }
 
     /// The grid behind a page, above its background and below its content.
