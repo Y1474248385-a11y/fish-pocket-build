@@ -128,7 +128,7 @@ final class PetStore: ObservableObject {
         let a = current.animation(for: state.rawValue, tier: tier)
             ?? idleName.flatMap { current.animations[$0] }
             ?? current.animations.values.first
-            ?? .placeholderAnimation
+            ?? PetPack.placeholderAnimation
         return (a, stateSince)
     }
 
