@@ -27,7 +27,10 @@ enum Noir {
 /// The coordinate grid behind a page: hairlines every `Noir.grid` points, in the theme's ink at 5%.
 /// Drawn once per page and never hit-tested, so it costs nothing while scrolling.
 struct NoirGrid: View {
-    var opacity = Noir.gridOpacity
+    /// 浅色底上 5% 几乎看不见，主题的预览图里网格是清楚的，所以按外观分两档。
+    @Environment(\.colorScheme) private var scheme
+
+    private var opacity: Double { scheme == .dark ? Noir.gridOpacity : 0.10 }
 
     var body: some View {
         Canvas { context, size in
