@@ -23,6 +23,7 @@ struct DshIOSApp: App {
         WindowGroup(id: Self.window, for: SessionWindow.self) { $window in
             RootView(session: window?.session)
                 .environmentObject(engine)
+                .environmentObject(PetStore.shared)
                 .toggleStyle(.appSwitch)
                 .onAppear { engine.start() }
         }
