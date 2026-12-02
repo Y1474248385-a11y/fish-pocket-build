@@ -868,14 +868,21 @@ private struct UserBubbleStyle: ViewModifier {
     @Environment(\.userBubbleTint) private var tint
 
     func body(content: Content) -> some View {
-        content
-            // `.primary` is the inherited style: a plain bubble stays as it was.
-            .foregroundStyle(tint.map { AnyShapeStyle($0.text) } ?? AnyShapeStyle(.primary))
-            // 「极夜终端」: a bevelled bubble with one hairline outline, not a rounded one.
-            .background { Bevel(cut: 8).fill(tint?.fill ?? Palette.bubble) }
-            .overlay {
-                Bevel(cut: 8).stroke(tint == nil ? Palette.stroke : .clear, style: StrokeStyle(lineWidth: Noir.hairline))
+        VStack(alignment: .trailing, spacing: 3) {
+            // 「极夜终端」: 每条用户消息头上一个 `you $`，主题包里 components.userLabel。
+            // A Bot's own colour (`tint`) is not this theme's, so it keeps its look and no prompt.
+            if tint == nil {
+                NoirPrompt(text: Noir.userPrompt)
             }
+            content
+                // `.primary` is the inherited style: a plain bubble stays as it was.
+                .foregroundStyle(tint.map { AnyShapeStyle($0.text) } ?? AnyShapeStyle(.primary))
+                // A bevelled bubble with one hairline outline, not a rounded one.
+                .background { Bevel(cut: 8).fill(tint?.fill ?? Palette.bubble) }
+                .overlay {
+                    Bevel(cut: 8).stroke(tint == nil ? Palette.stroke : .clear, style: StrokeStyle(lineWidth: Noir.hairline))
+                }
+        }
     }
 }
 
